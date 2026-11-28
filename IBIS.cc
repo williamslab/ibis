@@ -876,7 +876,7 @@ void ibisOn(uint64_t indiv1, std::vector<SegmentData> &storedSegs, HomozygAndMis
 				}
 				if(classVal==8)
 					classVal=-1;//notation for unrelated
-				classFile.printf("%s\t%s\t%f\t%f\t%i\t%i\n",PersonLoopData::_allIndivs[indiv1]->getId(),PersonLoopData::_allIndivs[indiv2]->getId(), relCoef, storedSegs.size(), totalIBD2Length/totalGeneticLength, classVal);
+				classFile.printf("%s\t%s\t%.6f\t%.6f\t%zu\t%d\n", PersonLoopData::_allIndivs[indiv1]->getId(), PersonLoopData::_allIndivs[indiv2]->getId(), relCoef, totalIBD2Length / totalGeneticLength, storedSegs.size(), classVal);
 			}
 			for (SegmentData seg: storedSegs){
 				seg.printSegment(pFile,indiv1,indiv2,binary);
