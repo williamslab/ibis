@@ -652,41 +652,27 @@ void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks
 			uint64_t *data64 = (uint64_t *)data;//Reformat to allow blocks of 64 bits to be extracted and processed at once from an otherwise 8 bit format.
 
 			uint8_t *data8 = data;
-			for (int64_t b = 0; b < indBlocks64; b++) {
+			for (int64_t b = 0; b < indBlocks64 * 2; b++) {
 
 				uint64_t individuals1;
-				uint64_t individuals2;
-				if (b < (int64_t)(individuals) / 64) {
-					individuals1 = data64[b * 2];//First set of 32 2-bit individuals to be combined into two blocks of 64 later.
-					individuals2 = data64[b * 2 + 1];//Second set of 32 2-bit individuals to be combined into two blocks of 64 later. TODO May not be a speedup in new data ordering.
+				
+				if (b < (int64_t)(individuals) / 32) {
+					individuals1 = data64[b];//Set of 32 2-bit individuals to be converted into half of other datablocks later.
+					
 				}
 				else {
 					//Populate a partly full set of 32 individuals with 0s to make sure the input is correct and in a format the next step can read consistently with other blocks.
 
-					//Handle if the first set of individuals does not fill out a set of 64 completely and needs to be supplemented with 0s. 
+					//Handle if the first set of individuals does not fill out a set of 64 bits completely and needs to be supplemented with 0s. 
 					//Elements from beyond the end of the last data8 may be from other sources or uninitialized.
 					//We load at the end of the data64 backwards to keep the ordering consistent for individual indexing between the two formats.
-					if(individuals%64<32){
-						individuals1 = 0;
-						individuals2 = 0;
-						int count = 0;
-						for (int64_t x = ((individuals-1) / 4); x>=b*16; x--) {
-							individuals1 = individuals1 << 8;
-							individuals1 += data8[x];
-							count++;
-						}
-					}
-					else{//Handle if the second set of individuals does not fill out a set of 64 completely and needs to be supplemented with 0s.
-						individuals1 = data64[b * 2];
-						individuals2 = 0;
-						int count = 0;
-						for (int64_t x = ((individuals-1) / 4); x>=b*16+8; x--) {
-							individuals2 = individuals2 << 8;
-							individuals2 += data8[x];
-
-							count++;
-
-						}
+					
+					individuals1 = 0;
+					int count = 0;
+					for (int64_t x = ((individuals-1) / 4); x>=b*16; x--) {
+						individuals1 = individuals1 << 8;
+						individuals1 += data8[x];
+						count++;
 					}
 
 				}
@@ -715,23 +701,6 @@ void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks
 					//Find and emplace data in transposed matrix.
 					findIndexAndShift(m, indiv, markerWindows, chromWindowStarts[chrIndex], newIndex, newShift);
 					transposedData[newIndex].addBits(hom1<<newShift,hom2<<newShift,missBits<<newShift);
-				}
-				for(uint64_t indivShift=32; indivShift<64; indivShift++){
-					uint64_t indiv = indivShift+(b * 64);
-					if((int64_t)(indiv)>=individuals)
-						break;
-					uint64_t bit1 = (individuals2 >> ((indivShift - 32) * 2)) & mask1;
-					uint64_t bit2 = ((individuals2 >> ((indivShift - 32) * 2+1)) & mask1);
-
-					uint64_t hom1 = bit1 & bit2;
-					uint64_t hom2 = ((~bit1) & (~bit2)) & mask1;
-
-					uint64_t missBits = bit1 & ~bit2 & mask1;
-
-					findIndexAndShift(m, indiv, markerWindows, chromWindowStarts[chrIndex], newIndex, newShift);
-					transposedData[newIndex].addBits(hom1<<newShift,hom2<<newShift,missBits<<newShift);
-
-
 				}
 
 			}
