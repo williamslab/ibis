@@ -694,7 +694,7 @@ void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks
 
 					//Create homozygous set data.
 					uint64_t hom1 = bit1 & bit2;
-					uint64_t hom2 = ((~bit1) & (~bit2)) & mask1;//TODO POSSIBLE SUBOPTIMAL
+					uint64_t hom2 = (~(bit1 | bit2)) & mask1;
 					//Create missing set data
 					uint64_t missBits = bit1 & ~bit2 & mask1;
 
