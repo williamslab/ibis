@@ -590,7 +590,7 @@ inline uint64_t findIndex(uint64_t markerWindow, uint64_t indiv, uint64_t newMar
 	return indiv*(2*newMarkerBlocks)+(2*markerWindow);
 }
 
-//Find blockcorresponding to an individual and set of markers in the missing data.
+//Find block corresponding to an individual and set of markers in the missing data.
 inline uint64_t findMissIndex(uint64_t markerWindow, uint64_t indiv, uint64_t newMarkerBlocks){
 	return indiv*newMarkerBlocks+markerWindow;
 }
@@ -628,6 +628,7 @@ void compareWindowHBD(uint64_t hom1, uint64_t hom2, uint64_t missing, int &error
 	HBD = errorCount < 3;
 }
 
+//Return the total number of sites with one or more missing genotypes between the two samples.
 uint64_t getMissingness(uint64_t miss1, uint64_t miss2){
 	uint64_t fullCompare = (miss1 | miss2);
 	return (uint64_t)__builtin_popcountl(fullCompare);
@@ -660,7 +661,11 @@ void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks
 					individuals2 = data64[b * 2 + 1];//Second set of 32 2-bit individuals to be combined into two blocks of 64 later. TODO May not be a speedup in new data ordering.
 				}
 				else {
-					//Handle if the first set of individuals does not fill out a set of 64 completely and needs to be supplemented with 0s.
+					//Populate a partly full set of 32 individuals with 0s to make sure the input is correct and in a format the next step can read consistently with other blocks.
+
+					//Handle if the first set of individuals does not fill out a set of 64 completely and needs to be supplemented with 0s. 
+					//Elements from beyond the end of the last data8 may be from other sources or uninitialized.
+					//We load at the end of the data64 backwards to keep the ordering consistent for individual indexing between the two formats.
 					if(individuals%64<32){
 						individuals1 = 0;
 						individuals2 = 0;
@@ -715,8 +720,8 @@ void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks
 					uint64_t indiv = indivShift+(b * 64);
 					if((int64_t)(indiv)>=individuals)
 						break;
-					uint64_t bit1 = (individuals2 >> (indivShift * 2)) & mask1;
-					uint64_t bit2 = ((individuals2 >> (indivShift * 2+1)) & mask1);
+					uint64_t bit1 = (individuals2 >> ((indivShift - 32) * 2)) & mask1;
+					uint64_t bit2 = ((individuals2 >> ((indivShift - 32) * 2+1)) & mask1);
 
 					uint64_t hom1 = bit1 & bit2;
 					uint64_t hom2 = ((~bit1) & (~bit2)) & mask1;
