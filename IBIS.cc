@@ -669,7 +669,7 @@ void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks
 					
 					individuals1 = 0;
 					int count = 0;
-					for (int64_t x = ((individuals-1) / 4); x>=b*16; x--) {
+					for (int64_t x = ((individuals-1) / 4); x>=b*8; x--) {
 						individuals1 = individuals1 << 8;
 						individuals1 += data8[x];
 						count++;
@@ -682,7 +682,7 @@ void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks
 				//converts 2-bit format to 2 1-bit homozygotes and places single bit value into corresponding point in transposed data
 				//Leaving this in two pieces for now, as there are differences due to how the two sets of individuals are placed in the final set of 64 index wise. Will combine later..
 				for(uint64_t indivShift=0; indivShift<32; indivShift++){
-					uint64_t indiv = indivShift+(b * 64);
+					uint64_t indiv = indivShift+(b * 32);
 					if((int64_t)(indiv)>=individuals)
 						break;
 
