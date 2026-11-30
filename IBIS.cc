@@ -641,7 +641,7 @@ void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks
 	fflush(stdout);
 	uint64_t dataBlocks = ((individuals+3)/4);//Breakdown of the 8 bit block counts based on the number of individuals in the input. Not the blocks in our own internal data format.
 
-	uint64_t mask1 = 1;
+	uint64_t mask1 = 1;//Mask for extracting a single bit from a 64-bit block of data.
 
 	uint8_t *data = new uint8_t[dataBlocks];
 
@@ -652,26 +652,22 @@ void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks
 			uint64_t *data64 = (uint64_t *)data;//Reformat to allow blocks of 64 bits to be extracted and processed at once from an otherwise 8 bit format.
 
 			uint8_t *data8 = data;
-			for (int64_t b = 0; b < indBlocks64 * 2; b++) {
+			for (int64_t b = 0; b < indBlocks64 * 2; b++) {//b is an index for a 32-sample block of 2-bit genotypes in the input.
 
-				uint64_t individuals1;
+				uint64_t individualsSet;//
 				
 				if (b < (int64_t)(individuals) / 32) {
-					individuals1 = data64[b];//Set of 32 2-bit individuals to be converted into half of other datablocks later.
-					
+					individualsSet = data64[b];//Set of 32 2-bit individuals to be converted into half of other datablocks later.
 				}
 				else {
-					//Populate a partly full set of 32 individuals with 0s to make sure the input is correct and in a format the next step can read consistently with other blocks.
-
-					//Handle if the first set of individuals does not fill out a set of 64 bits completely and needs to be supplemented with 0s. 
-					//Elements from beyond the end of the last data8 may be from other sources or uninitialized.
-					//We load at the end of the data64 backwards to keep the ordering consistent for individual indexing between the two formats.
+					//Fill a 64 bit block with fewer than 32 individuals to avoid reading beyond the allocated memory.
+					//We load at the end of the data64 backwards to keep the lowest order bits in our new sets as the ones containing actual genotype data.
 					
-					individuals1 = 0;
+					individualsSet = 0;
 					int count = 0;
 					for (int64_t x = ((individuals-1) / 4); x>=b*8; x--) {
-						individuals1 = individuals1 << 8;
-						individuals1 += data8[x];
+						individualsSet = individualsSet << 8;
+						individualsSet += data8[x];
 						count++;
 					}
 
@@ -688,8 +684,8 @@ void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks
 
 
 					//Put the two relevant bits for the current genotype at the end of the set and mask off the rest.
-					uint64_t bit1 = (individuals1 >> (indivShift * 2)) & mask1;
-					uint64_t bit2 = ((individuals1 >> (indivShift * 2+1)) & mask1);
+					uint64_t bit1 = (individualsSet >> (indivShift * 2)) & mask1;
+					uint64_t bit2 = ((individualsSet >> (indivShift * 2+1)) & mask1);
 
 
 					//Create homozygous set data.
