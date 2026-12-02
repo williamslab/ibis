@@ -635,11 +635,12 @@ uint64_t getMissingness(uint64_t miss1, uint64_t miss2){
 }
 
 //Transpose the input genotypes into a matrix of individuals as rows and blocks of markers as columns to speed up our analyses. Populates transposedData with homozygosity bit sets, and missingData with bit sets of where data is missing.
-void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks64, uint64_t markerWindows, uint64_t markers, int64_t individuals, std::vector<int> &starts, std::vector<int> &ends,  uint64_t chromWindowStarts[]) {
+void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks64, uint64_t markerWindows, uint64_t markers, int64_t numIndividuals, std::vector<int> &starts, std::vector<int> &ends,  uint64_t chromWindowStarts[]) {
 
 	printf("Organizing genotype data for analysis... ");
 	fflush(stdout);
-	uint64_t dataBlocks = ((individuals+3)/4);//Breakdown of the 8 bit block counts based on the number of individuals in the input. Not the blocks in our own internal data format.
+	// +3 provides a fast ceiling function
+	uint64_t dataBlocks = ((numIndividuals+3)/4);//Breakdown of the 8 bit block counts based on the number of individuals in the input. Not the blocks in our own internal data format.
 
 	uint64_t mask1 = 1;//Mask for extracting a single bit from a 64-bit block of data.
 
@@ -652,23 +653,21 @@ void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks
 			uint64_t *data64 = (uint64_t *)data;//Reformat to allow blocks of 64 bits to be extracted and processed at once from an otherwise 8 bit format.
 
 			uint8_t *data8 = data;
-			for (int64_t b = 0; b < indBlocks64 * 2; b++) {//b is an index for a 32-sample block of 2-bit genotypes in the input.
+			for (int64_t b = 0; b < indBlocks64 * 2; b++) {//b is an index for a 32-sample block of 2-bit genotypes (PLINK bed format) in the input.
 
-				uint64_t individualsSet;//
+				uint64_t curDataBlock;
 				
-				if (b < (int64_t)(individuals) / 32) {
-					individualsSet = data64[b];//Set of 32 2-bit individuals to be converted into half of other datablocks later.
+				if (b < (int64_t)(numIndividuals) / 32) {
+					curDataBlock = data64[b];//Set of 32 2-bit individuals to be converted and fill half of datablocks in IBIS format below.
 				}
 				else {
 					//Fill a 64 bit block with fewer than 32 individuals to avoid reading beyond the allocated memory.
 					//We load at the end of the data64 backwards to keep the lowest order bits in our new sets as the ones containing actual genotype data.
 					
-					individualsSet = 0;
-					int count = 0;
-					for (int64_t x = ((individuals-1) / 4); x>=b*8; x--) {
-						individualsSet = individualsSet << 8;
-						individualsSet += data8[x];
-						count++;
+					curDataBlock = 0;
+					for (int64_t x = ((numIndividuals-1) / 4); x>=b*8; x--) {
+						curDataBlock = curDataBlock << 8;
+						curDataBlock += data8[x];
 					}
 
 				}
@@ -676,16 +675,15 @@ void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks
 				uint64_t newIndex;
 
 				//converts 2-bit format to 2 1-bit homozygotes and places single bit value into corresponding point in transposed data
-				//Leaving this in two pieces for now, as there are differences due to how the two sets of individuals are placed in the final set of 64 index wise. Will combine later..
 				for(uint64_t indivShift=0; indivShift<32; indivShift++){
-					uint64_t indiv = indivShift+(b * 32);
-					if((int64_t)(indiv)>=individuals)
+					uint64_t indivIndex = indivShift+(b * 32);
+					if((int64_t)(indivIndex)>=numIndividuals)
 						break;
 
 
 					//Put the two relevant bits for the current genotype at the end of the set and mask off the rest.
-					uint64_t bit1 = (individualsSet >> (indivShift * 2)) & mask1;
-					uint64_t bit2 = ((individualsSet >> (indivShift * 2+1)) & mask1);
+					uint64_t bit1 = (curDataBlock >> (indivShift * 2)) & mask1;
+					uint64_t bit2 = ((curDataBlock >> (indivShift * 2+1)) & mask1);
 
 
 					//Create homozygous set data.
@@ -695,7 +693,7 @@ void interleaveAndConvertData(HomozygAndMiss transposedData[], int64_t indBlocks
 					uint64_t missBits = bit1 & ~bit2 & mask1;
 
 					//Find and emplace data in transposed matrix.
-					findIndexAndShift(m, indiv, markerWindows, chromWindowStarts[chrIndex], newIndex, newShift);
+					findIndexAndShift(m, indivIndex, markerWindows, chromWindowStarts[chrIndex], newIndex, newShift);
 					transposedData[newIndex].addBits(hom1<<newShift,hom2<<newShift,missBits<<newShift);
 				}
 
